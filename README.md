@@ -3,7 +3,7 @@
 One online clothing store with a private admin panel. Built with Next.js, React, TypeScript and PostgreSQL.
 
 - **The store:** home page, categories, search, sale, product pages with sizes and stock, a bag, checkout with cash on delivery, and a tracking page for every order.
-- **The shopping assistant:** an optional chat that finds products, takes an order and tracks one. It shows only when `OPENAI_API_KEY` is set.
+- **The shopping assistant:** an optional chat that finds products, takes an order and tracks one. It answers once `OPENAI_API_KEY` is set.
 - **The admin panel (`/admin`):** orders, products and pictures, categories, and the store's name, logo, accent colour, home page, delivery price, currency and contact details.
 
 ## Run it
@@ -35,7 +35,7 @@ The store is at [localhost:3000](http://localhost:3000) and the admin panel at [
 
 ## Shopping assistant
 
-Put `OPENAI_API_KEY` in `.env.local` (or in your host's environment variables) and restart or redeploy. A chat button then appears in the store.
+Put `OPENAI_API_KEY` in `.env.local` (or in your host's environment variables) and restart or redeploy. The chat button is always in the store; without a key it only says the assistant is not switched on.
 
 - It looks up real products, prices and stock.
 - For an order it collects the delivery details and shows a summary. Nothing is ordered until the shopper presses **Confirm order**.

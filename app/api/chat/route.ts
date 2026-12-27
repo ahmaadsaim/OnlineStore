@@ -6,7 +6,7 @@ export const maxDuration = 60;
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 export async function POST(request: Request) {
-  if (!process.env.OPENAI_API_KEY) return fail("The chat is not set up.", 503);
+  if (!process.env.OPENAI_API_KEY) return fail("The assistant is not switched on yet. Please shop from the pages for now.", 503);
   // Only this store's own pages may spend the store's OpenAI credit from a browser.
   const origin = request.headers.get("origin");
   if (!origin || URL.parse(origin)?.host !== request.headers.get("host")) return fail("Not allowed.", 403);

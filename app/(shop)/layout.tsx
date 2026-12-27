@@ -44,7 +44,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           )}
         </div>
       </footer>
-      {process.env.OPENAI_API_KEY && <Chat store={s.name} />}
+      <Chat store={s.name} />
     </div>
   );
 }
