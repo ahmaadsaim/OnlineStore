@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { transaction } from "@/lib/db";
 import { isUuid } from "@/lib/format";
 import { allow, visitor } from "@/lib/limit";
+import { orderFields } from "@/lib/order-fields";
 import { getProductsByIds, getSettings, shippingFor } from "@/lib/store";
 
 export type CartItem = { id: string; size: string; quantity: number };
@@ -43,14 +44,7 @@ export type OrderState = { error?: string; fields?: Record<string, string>; valu
 class OutOfStock extends Error {}
 
 export async function placeOrder(_state: OrderState, form: FormData): Promise<OrderState> {
-  const text = (name: string, max: number) => String(form.get(name) ?? "").trim().slice(0, max);
-  const values = { name: text("name", 100), email: text("email", 200), phone: text("phone", 30), address: text("address", 300), city: text("city", 80), note: text("note", 500) };
-  const fields: Record<string, string> = {};
-  if (values.name.length < 2) fields.name = "Enter your full name.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) fields.email = "Enter an email address, like name@example.com.";
-  if ((values.phone.match(/\d/g) ?? []).length < 7 || !/^[\d\s()+-]+$/.test(values.phone)) fields.phone = "Enter a phone number the courier can call.";
-  if (values.address.length < 5) fields.address = "Enter your street address.";
-  if (values.city.length < 2) fields.city = "Enter your city.";
+  const { values, fields } = orderFields((name) => form.get(name));
   if (Object.keys(fields).length) return { fields, values, error: "Check the marked fields." };
 
   let items: unknown = null;
@@ -86,5 +80,6 @@ export async function placeOrder(_state: OrderState, form: FormData): Promise<Or
     console.error("[order]", error);
     return { values, error: "The order could not be saved. Nothing was ordered. Try again." };
   }
-  redirect(`/order/${token}?placed=1`);
+  // "placed" empties the bag. An order made in the chat did not come from the bag, so the bag stays.
+  redirect(`/order/${token}${form.get("source") === "chat" ? "" : "?placed=1"}`);
 }

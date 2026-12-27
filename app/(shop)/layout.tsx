@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { Bag } from "@/components/shop/Bag";
+import { Chat } from "@/components/shop/Chat";
 import { Logo } from "@/components/shop/Logo";
 import { Menu } from "@/components/shop/Menu";
 import { getCategories, getSettings } from "@/lib/store";
@@ -43,6 +44,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           )}
         </div>
       </footer>
+      {process.env.OPENAI_API_KEY && <Chat store={s.name} />}
     </div>
   );
 }

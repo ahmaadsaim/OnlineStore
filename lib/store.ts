@@ -60,3 +60,4 @@ export const listOrders = (status?: OrderStatus, limit = 300) =>
   query<Order>(`${ORDER} WHERE ($1::text IS NULL OR o.status = $1) ORDER BY o.created_at DESC LIMIT $2`, [status ?? null, limit]);
 
 export const shippingFor = (subtotal: number, s: Settings) => (s.free_shipping_over > 0 && subtotal >= s.free_shipping_over ? 0 : s.shipping_fee);
+export const getOrderByNumber = (number: number) => one<Order>(`${ORDER} WHERE o.number = $1`, [number]);

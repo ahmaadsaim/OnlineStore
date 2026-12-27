@@ -3,6 +3,7 @@
 One online clothing store with a private admin panel. Built with Next.js, React, TypeScript and PostgreSQL.
 
 - **The store:** home page, categories, search, sale, product pages with sizes and stock, a bag, checkout with cash on delivery, and a tracking page for every order.
+- **The shopping assistant:** an optional chat that finds products, takes an order and tracks one. It shows only when `OPENAI_API_KEY` is set.
 - **The admin panel (`/admin`):** orders, products and pictures, categories, and the store's name, logo, accent colour, home page, delivery price, currency and contact details.
 
 ## Run it
@@ -31,6 +32,16 @@ The store is at [localhost:3000](http://localhost:3000) and the admin panel at [
 | `DATABASE_URL` | `postgresql://USER:PASSWORD@HOST:PORT/DATABASE`. Homebrew on a Mac needs no user or password: `postgresql://localhost:5432/store` |
 | `ADMIN_EMAIL` | The email you sign in to `/admin` with |
 | `ADMIN_PASSWORD` | At least 10 characters. Until it is set, nobody can sign in |
+
+## Shopping assistant
+
+Put `OPENAI_API_KEY` in `.env.local` (or in your host's environment variables) and restart or redeploy. A chat button then appears in the store.
+
+- It looks up real products, prices and stock.
+- For an order it collects the delivery details and shows a summary. Nothing is ordered until the shopper presses **Confirm order**.
+- To track an order it needs both the order number and the phone number on it.
+
+What shoppers type, including delivery details, is sent to OpenAI. Each message costs money on your OpenAI account: one visitor can send 30 in 10 minutes, and `CHAT_DAILY_LIMIT` (500 by default) caps the day. Also set a budget in your OpenAI account.
 
 There is one admin login and no sign-up page. Restart the server after changing it; everyone who was signed in is then signed out. Five wrong tries block that connection for 15 minutes. Never commit `.env.local`.
 
