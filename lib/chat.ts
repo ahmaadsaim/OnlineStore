@@ -15,6 +15,8 @@ export type OrderDraft = {
 };
 export type ChatReply = { text: string; products: ChatProduct[]; draft?: OrderDraft };
 type Found = { products: ChatProduct[]; draft?: OrderDraft };
+/** Set when the shopper is on WhatsApp: who they are, and their number if WhatsApp tells us. */
+export type WhatsApp = { id: string; phone: string };
 
 const string = { type: "string" };
 const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []) =>
@@ -41,7 +43,7 @@ const summary = (p: Product, currency: string) => ({
 /** Digits only, without the country code or leading zero, so 0300… and +92 300… match. */
 const phoneTail = (phone: string) => phone.replace(/\D/g, "").replace(/^0+/, "").slice(-10);
 
-async function run(name: string, args: Record<string, unknown>, settings: Settings, found: Found): Promise<unknown> {
+async function run(name: string, args: Record<string, unknown>, settings: Settings, found: Found, whatsapp?: WhatsApp): Promise<unknown> {
   const { currency } = settings;
   if (name === "search_products") {
     const all = await listProducts({ category: typeof args.category === "string" && args.category ? args.category : undefined, sale: args.on_sale === true });
@@ -63,7 +65,7 @@ async function run(name: string, args: Record<string, unknown>, settings: Settin
   }
   if (name === "track_order") {
     // Order numbers count up, so the phone number is the proof, and guesses are limited.
-    if (!(await allow(`track:${await visitor()}`, 8, 15))) return { error: "Too many tracking attempts. Try again in 15 minutes." };
+    if (!(await allow(`track:${whatsapp?.id ?? (await visitor())}`, 8, 15))) return { error: "Too many tracking attempts. Try again in 15 minutes." };
     const number = Number(args.order_number), phone = phoneTail(String(args.phone ?? ""));
     const order = Number.isInteger(number) && number > 0 && number < 2 ** 31 ? await getOrderByNumber(number) : null;
     if (!order || phone.length < 7 || phoneTail(order.phone) !== phone) return { error: "No order matches that order number and phone number." };
@@ -93,12 +95,12 @@ async function run(name: string, args: Record<string, unknown>, settings: Settin
       lines: quote.lines.map((l) => `${l.quantity} × ${l.name}${l.color ? `, ${l.color}` : ""}, size ${l.size}`),
       details: values,
     };
-    return { shown: true, total: found.draft.totalText, note: "The order is NOT placed yet. Ask the shopper to check the summary and press Confirm order." };
+    return { shown: true, total: found.draft.totalText, note: `The order is NOT placed yet. ${whatsapp ? "A summary is sent below your reply; ask the shopper to check it and reply CONFIRM." : "Ask the shopper to check the summary and press Confirm order."}` };
   }
   return { error: "Unknown tool." };
 }
 
-async function instructions(s: Settings) {
+async function instructions(s: Settings, whatsapp?: WhatsApp) {
   const categories = (await getCategories()).map((c) => `${c.name} (${c.slug})`).join(", ");
   const delivery = s.shipping_fee ? `${money(s.shipping_fee, s.currency)}${s.free_shipping_over ? `, free from ${money(s.free_shipping_over, s.currency)}` : ""}` : "free";
   return `You are the shopping assistant of "${s.name}", an online clothing store.
@@ -107,12 +109,12 @@ Reply in the language and script the shopper uses. Be short and friendly. Write 
 Payment is cash on delivery only. Delivery: ${delivery}. Categories: ${categories}.
 Contact: ${[s.phone, s.email].filter(Boolean).join(", ") || "not listed"}.
 Take products, prices, stock and order status only from the tools; never invent them. Never offer discounts.
-To order, collect the size and quantity, full name, email, phone, street address and city, then call prepare_order. Never say an order is placed: only the shopper's Confirm order button places it.
+To order, collect the size and quantity, full name, email, phone, street address and city, then call prepare_order. Never say an order is placed: only ${whatsapp ? "the shopper replying CONFIRM" : "the shopper's Confirm order button"} places it.${whatsapp?.phone ? `\nThe shopper is writing on WhatsApp from +${whatsapp.phone}. Use it as their phone number for ordering and tracking unless they give another.` : ""}
 Politely decline anything unrelated to this store.`;
 }
 
-export async function answer(messages: ChatMessage[]): Promise<ChatReply> {
-  const settings = await getSettings(), system = await instructions(settings);
+export async function answer(messages: ChatMessage[], whatsapp?: WhatsApp): Promise<ChatReply> {
+  const settings = await getSettings(), system = await instructions(settings, whatsapp);
   const input: unknown[] = [...messages], found: Found = { products: [] };
   for (let turn = 0; turn < 5; turn++) {
     const response = await fetch(`${process.env.OPENAI_BASE_URL || "https://api.openai.com/v1"}/responses`, {
@@ -136,7 +138,7 @@ export async function answer(messages: ChatMessage[]): Promise<ChatReply> {
     for (const call of calls) {
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(call.arguments || "{}") ?? {}; } catch {}
-      input.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(await run(call.name!, args, settings, found)) });
+      input.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(await run(call.name!, args, settings, found, whatsapp)) });
     }
   }
   throw new Error("Too many tool calls");

@@ -43,6 +43,18 @@ Put `OPENAI_API_KEY` in `.env.local` (or in your host's environment variables) a
 
 What shoppers type, including delivery details, is sent to OpenAI. Each message costs money on your OpenAI account: one visitor can send 30 in 10 minutes, and `CHAT_DAILY_LIMIT` (500 by default) caps the day. Also set a budget in your OpenAI account.
 
+## WhatsApp
+
+Customers can ask about products, order and track an order on WhatsApp. [WAHA](https://waha.devlike.pro) connects to WhatsApp, and a small bridge (`scripts/whatsapp.mjs`, Node 22 or newer) passes messages to the store.
+
+1. Set `OPENAI_API_KEY` and `WHATSAPP_BOT_SECRET` on your host and redeploy.
+2. Start WAHA, open its dashboard, start the `default` session and scan the QR code.
+3. Copy `.env.whatsapp.example` to `.env.whatsapp`, fill it in (the same secret), and run `npm run whatsapp`.
+
+The bridge answers **every direct message** to the linked number while it runs, so use a number kept for the store, or set `ALLOWED_NUMBERS` while testing. It ignores groups. The computer running it must stay on. WAHA is not an official WhatsApp product and the number can be blocked.
+
+To order, the shopper replies `CONFIRM` to the summary. Nothing is ordered before that.
+
 There is one admin login and no sign-up page. Restart the server after changing it; everyone who was signed in is then signed out. Five wrong tries block that connection for 15 minutes. Never commit `.env.local`.
 
 ## Set it up with an AI assistant

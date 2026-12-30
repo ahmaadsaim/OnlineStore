@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node scripts/migrate.mjs",
-    "db:sample": "node scripts/migrate.mjs --sample"
+    "db:sample": "node scripts/migrate.mjs --sample",
+    "whatsapp": "node --env-file=.env.whatsapp scripts/whatsapp.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.8",
