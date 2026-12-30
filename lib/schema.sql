@@ -104,3 +104,11 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   count int NOT NULL,
   resets_at timestamptz NOT NULL
 );
+
+-- WhatsApp messages about new orders (see lib/order-messages.ts).
+CREATE TABLE IF NOT EXISTS order_messages (
+  order_id uuid PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  attempts int NOT NULL DEFAULT 0,
+  claimed_at timestamptz,
+  sent_at timestamptz
+);

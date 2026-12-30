@@ -5,6 +5,7 @@ import { quoteCart, type CartItem } from "@/app/actions";
 import { money } from "./format";
 import { allow, visitor } from "./limit";
 import { orderFields } from "./order-fields";
+import { phoneTail } from "./order-messages";
 import { getCategories, getOrderByNumber, getProduct, getSettings, listProducts, type Product, type Settings } from "./store";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -40,9 +41,6 @@ const summary = (p: Product, currency: string) => ({
   slug: p.slug, name: p.name, color: p.color, category: p.category, price: money(p.price, currency),
   was: p.compare_at ? money(p.compare_at, currency) : undefined, sizes_in_stock: p.sizes.filter((s) => s.stock).map((s) => s.size),
 });
-/** Digits only, without the country code or leading zero, so 0300… and +92 300… match. */
-const phoneTail = (phone: string) => phone.replace(/\D/g, "").replace(/^0+/, "").slice(-10);
-
 async function run(name: string, args: Record<string, unknown>, settings: Settings, found: Found, whatsapp?: WhatsApp): Promise<unknown> {
   const { currency } = settings;
   if (name === "search_products") {

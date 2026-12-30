@@ -1,5 +1,5 @@
 // The WhatsApp bridge: listens to WAHA on this computer, asks the store for each reply, and sends it back.
-const { STORE_URL, WHATSAPP_BOT_SECRET, WAHA_URL = "http://localhost:3000", WAHA_API_KEY, ALLOWED_NUMBERS = "" } = process.env;
+const { STORE_URL, WHATSAPP_BOT_SECRET, WAHA_URL = "http://localhost:3000", WAHA_API_KEY, ALLOWED_NUMBERS = "", COUNTRY_CODE = "92", WAHA_SESSION = "default" } = process.env;
 if (!STORE_URL || !WHATSAPP_BOT_SECRET || !WAHA_API_KEY) {
   console.error("Fill in STORE_URL, WHATSAPP_BOT_SECRET and WAHA_API_KEY in .env.whatsapp");
   process.exit(1);
@@ -46,7 +46,11 @@ async function handle(session, { from, body }, chat) {
   try {
     await waha("/api/startTyping", { session, chatId: from }).catch(() => {});
     let reply;
-    if (draft && /^confirm[\s.!]*$/i.test(text)) reply = await store({ from, phone, confirm: draft });
+    // "CONFIRM" or "CONFIRM 1004" for an order already placed, unless a fresh summary is waiting for it.
+    const yes = /^confirm\s*#?\s*(\d*)[\s.!]*$/i.exec(text);
+    const placed = yes && phone && (!draft || yes[1]) ? await store({ from, phone, confirmOrder: { number: yes[1] } }) : null;
+    if (placed?.text) reply = placed;
+    else if (draft && /^confirm[\s.!]*$/i.test(text)) reply = await store({ from, phone, confirm: draft });
     else if (draft && /^cancel[\s.!]*$/i.test(text)) reply = { text: "Cancelled. Nothing was ordered." };
     else reply = await store({ from, phone, messages: [...chat.history, { role: "user", content: text }] });
     chat.draft = reply.draft;
@@ -58,6 +62,43 @@ async function handle(session, { from, body }, chat) {
     await send("Sorry, I could not answer just now. Please send that again in a minute.").catch(() => {});
   } finally {
     await waha("/api/stopTyping", { session, chatId: from }).catch(() => {});
+  }
+}
+
+/** The number as WhatsApp wants it: with the country code and no leading zero. */
+function international(phone) {
+  let digits = phone.replace(/\D/g, "");
+  if (phone.trim().startsWith("+")) return digits;
+  if (digits.startsWith("00")) return digits.slice(2);
+  if (digits.startsWith("0")) return COUNTRY_CODE + digits.slice(1);
+  return digits.length <= 10 ? COUNTRY_CODE + digits : digits;
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Sends the messages about new orders, from the website, the chat or anywhere else. */
+async function sendOrderMessages() {
+  try {
+    const { status } = await waha(`/api/sessions/${WAHA_SESSION}`);
+    if (status !== "WORKING") return;
+    const { messages } = await store({ outbox: { only: allowed } });
+    for (const message of messages) {
+      try {
+        const found = await waha(`/api/checkNumberStatus?session=${WAHA_SESSION}&phone=${international(message.phone)}`);
+        if (found.numberExists) {
+          await waha("/api/sendText", { session: WAHA_SESSION, chatId: found.chatId, text: message.text });
+          console.log(new Date().toISOString(), "Order message sent");
+        } else console.log(new Date().toISOString(), "Order number is not on WhatsApp, skipped");
+        await store({ sent: message.id });
+        await pause(3000); // Slowly, so WhatsApp does not see a burst.
+      } catch (error) {
+        console.error(new Date().toISOString(), "Order message not sent, will retry:", error.message);
+      }
+    }
+  } catch (error) {
+    console.error(new Date().toISOString(), "Order messages:", error.message);
+  } finally {
+    setTimeout(sendOrderMessages, 15_000);
   }
 }
 
@@ -84,3 +125,4 @@ function listen() {
   socket.onerror = () => {};
 }
 listen();
+sendOrderMessages();

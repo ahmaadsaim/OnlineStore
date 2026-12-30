@@ -55,6 +55,8 @@ The bridge answers **every direct message** to the linked number while it runs, 
 
 To order, the shopper replies `CONFIRM` to the summary. Nothing is ordered before that.
 
+While the bridge runs, every new order (from the website, the chat or WhatsApp) sends a message with its details and tracking link to the phone number on it. Replying `CONFIRM` from that number marks the order confirmed. Numbers starting with `0` are read with `COUNTRY_CODE` (92 by default). Orders older than 24 hours are not messaged.
+
 There is one admin login and no sign-up page. Restart the server after changing it; everyone who was signed in is then signed out. Five wrong tries block that connection for 15 minutes. Never commit `.env.local`.
 
 ## Set it up with an AI assistant
